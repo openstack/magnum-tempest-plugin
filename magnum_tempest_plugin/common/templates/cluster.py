@@ -28,6 +28,7 @@ from magnum_tempest_plugin.common import config
 from magnum_tempest_plugin.common import datagen
 from magnum_tempest_plugin.common import utils
 from magnum_tempest_plugin.tests.api import base
+from magnum_tempest_plugin.tests.api.v1.models import clusterpatch_model
 
 
 HEADERS = {'OpenStack-API-Version': 'container-infra latest',
@@ -147,6 +148,45 @@ class ClusterTestTemplate(base.BaseTempestTest):
         resp, model = self.cluster_reader_client.get_cluster(cluster_id)
         return resp, model
 
+    @staticmethod
+    def _supports_microversion(resp, version):
+        # NOTE: The header looks like "container-infra 1.15".
+        max_version = resp.get('openstack-api-maximum-version', '')
+        max_version = max_version.split(' ')[-1]
+        if not max_version:
+            return False
+        max_version = tuple(int(x) for x in max_version.split('.'))
+        return max_version >= tuple(int(x) for x in version.split('.'))
+
+    def _rename_cluster(self, cluster_id):
+        resp, cluster_model = self._get_cluster_by_id(cluster_id)
+        if not self._supports_microversion(resp, '1.15'):
+            self.LOG.info('Skipping cluster rename, API microversion 1.15 '
+                          'is not supported')
+            return
+
+        # A rename cannot be combined with other changes.
+        patch_model = clusterpatch_model.ClusterPatchCollection.from_dict([
+            {'path': '/name', 'value': data_utils.rand_name('renamed'),
+             'op': 'replace'},
+            {'path': '/node_count', 'value': 2, 'op': 'replace'}])
+        self.assertRaises(exceptions.BadRequest,
+                          self.cluster_member_client.patch_cluster,
+                          cluster_id, patch_model, headers=HEADERS)
+
+        new_name = data_utils.rand_name('renamed')
+        patch_model = datagen.cluster_name_patch_data(name=new_name)
+        resp, _ = self.cluster_member_client.patch_cluster(
+            cluster_id, patch_model, headers=HEADERS)
+        self.assertEqual(202, resp.status)
+
+        # A rename only changes the name, it does not trigger an update.
+        _, renamed_model = self._get_cluster_by_id(new_name)
+        self.assertEqual(cluster_id, renamed_model.uuid)
+        self.assertEqual(new_name, renamed_model.name)
+        self.assertEqual(cluster_model.status, renamed_model.status)
+        self.assertEqual(cluster_model.node_count, renamed_model.node_count)
+
     # (dimtruck) Combining all these tests in one because
     # they time out on the gate (2 hours not enough)
     @testtools.testcase.attr('positive')
@@ -248,6 +288,9 @@ users:
         except Exception as e:
             self.LOG.debug("kubectl exception: %s\n" % e)
             raise
+
+        # test cluster rename
+        self._rename_cluster(cluster_model.uuid)
 
         # test cluster delete
         self._delete_cluster(cluster_model.uuid)
