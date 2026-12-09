@@ -8,6 +8,7 @@
       - openstack/barbican
       - openstack/manila
       - openstack/magnum
+      - openstack/magnum-capi-helm
       - openstack/magnum-tempest-plugin
       - openstack/octavia
       - openstack/python-magnumclient
@@ -40,9 +41,6 @@
 - job:
     name: magnum-tempest-plugin-tests-api-base
     parent: magnum-tempest-plugin-base
-    required-projects:
-      - name: github.com/vexxhost/magnum-cluster-api
-        override-checkout: main
     vars:
       tox_envlist: all
       tempest_test_regex: ^magnum_tempest_plugin.tests.api

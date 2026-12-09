@@ -28,7 +28,7 @@
             magnum:
               image_id: ubuntu-24.04-v1.35.4
       devstack_plugins:
-        magnum-cluster-api: https://github.com/vexxhost/magnum-cluster-api
+        magnum-capi-helm: https://opendev.org/openstack/magnum-capi-helm
 
 # TODO(gmann): As per the 2025.1 testing runtime, we need to run at least
 # one job on jammy. This job can be removed as per the future testing

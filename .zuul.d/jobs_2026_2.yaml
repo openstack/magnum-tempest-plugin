@@ -12,7 +12,7 @@
             magnum:
               image_id: ubuntu-24.04-v1.35.4
       devstack_plugins:
-        magnum-cluster-api: https://github.com/vexxhost/magnum-cluster-api
+        magnum-capi-helm: https://opendev.org/openstack/magnum-capi-helm
 
 - project-template:
     name: magnum-tempest-plugin-jobs-2026-2
